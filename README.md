@@ -10,7 +10,7 @@ A production-grade CLI-based background job queue system built with Node.js, fea
 - ✅ **Worker Processes**: Run multiple workers in parallel to process jobs concurrently
 - ✅ **Automatic Retries**: Failed jobs automatically retry with exponential backoff
 - ✅ **Dead Letter Queue**: Permanently failed jobs are moved to DLQ for manual inspection
-- ✅ **Persistent Storage**: SQLite database ensures jobs survive restarts
+- ✅ **Persistent Storage**: JSON-based file storage ensures jobs survive restarts
 - ✅ **Concurrency Control**: Prevents duplicate job processing with locking mechanism
 - ✅ **Graceful Shutdown**: Workers finish current jobs before stopping
 - ✅ **Configuration Management**: Customize retry counts and backoff behavior
@@ -39,6 +39,21 @@ chmod +x src/cli.js
 ```
 
 ## 📖 Usage
+
+### Windows Users Note
+
+On Windows PowerShell, JSON escaping can be tricky. Use the helper script for easier job enqueueing:
+
+```powershell
+# Using helper script (recommended for Windows)
+node enqueue.js <job-id> "<command>" [max-retries]
+
+# Examples:
+node enqueue.js job1 "echo Hello World"
+node enqueue.js job2 "dir" 5
+```
+
+Alternatively, use the CLI directly with proper JSON escaping (see examples below).
 
 ### Basic Commands
 
@@ -155,13 +170,14 @@ Jobs progress through the following states:
 
 ### Data Persistence
 
-- Uses SQLite database stored in `.queuectl/jobs.db`
+- Uses JSON file storage in `.queuectl/jobs.json` and `.queuectl/config.json`
 - All job data, state, and configuration persists across restarts
-- Database is automatically initialized on first run
+- Storage files are automatically initialized on first run
+- File-based locking prevents concurrent access issues
 
 ### Worker System
 
-- Workers poll the database for pending jobs
+- Workers poll the storage for pending jobs
 - Each worker can process one job at a time
 - Jobs are locked during processing to prevent duplicate execution
 - Lock timeout prevents stuck jobs (default: 30 seconds)
@@ -176,8 +192,8 @@ Jobs progress through the following states:
 
 ### Concurrency Control
 
-- Database-level locking prevents multiple workers from processing the same job
-- Lock includes worker ID and timestamp
+- File-based locking prevents multiple workers from processing the same job
+- Lock includes worker ID and timestamp in job metadata
 - Stale locks (older than 30 seconds) are automatically released
 
 ## 🧪 Testing
@@ -242,14 +258,16 @@ node src/cli.js status
 queuectl/
 ├── src/
 │   ├── cli.js              # CLI interface and command handlers
-│   ├── storage.js          # SQLite database layer
+│   ├── storage.js          # JSON file storage layer
 │   ├── worker.js           # Worker process implementation
 │   └── worker-manager.js   # Worker lifecycle management
 ├── test/
 │   └── validate.js         # Test/validation script
+├── enqueue.js              # Helper script for easy job enqueueing (Windows-friendly)
 ├── .queuectl/              # Runtime data (created automatically)
-│   ├── jobs.db             # SQLite database
-│   └── workers.pid          # Worker tracking file
+│   ├── jobs.json           # Job storage file
+│   ├── config.json         # Configuration file
+│   └── workers.pid         # Worker tracking file
 ├── package.json
 └── README.md
 ```
@@ -263,7 +281,7 @@ queuectl/
 
 ### Setting Configuration
 
-Configuration is stored in the database and persists across restarts:
+Configuration is stored in `.queuectl/config.json` and persists across restarts:
 
 ```bash
 node src/cli.js config set backoff_base 3
@@ -282,10 +300,10 @@ node src/cli.js config set max-retries 5
 
 ### Trade-offs
 
-1. **SQLite over JSON**: Chose SQLite for better concurrency control and ACID guarantees
+1. **JSON over SQLite**: Chose JSON file storage for simplicity and no external dependencies. File-based locking ensures safe concurrent access
 2. **In-process Workers**: Workers run in the same process for simplicity; could be extended to separate processes
 3. **Polling vs Events**: Using polling for job acquisition (simple and reliable)
-4. **Lock-based Concurrency**: Database-level locking ensures no duplicate processing
+4. **Lock-based Concurrency**: File-based locking ensures no duplicate processing
 
 ### Simplifications
 
@@ -305,12 +323,12 @@ node src/cli.js config set max-retries 5
 ### Jobs stuck in processing
 
 - Locks automatically expire after 30 seconds
-- Manually check database if needed: `.queuectl/jobs.db`
+- Manually check storage file if needed: `.queuectl/jobs.json`
 
-### Database locked errors
+### Storage access errors
 
-- Ensure only one instance is accessing the database
-- Close any open database connections
+- Ensure only one instance is accessing the storage files
+- Close any open file handles
 - Restart workers if needed
 
 ## 📝 Job Specification
