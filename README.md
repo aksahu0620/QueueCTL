@@ -2,7 +2,7 @@
 
 A production-grade CLI-based background job queue system built with Node.js, featuring worker processes, automatic retries with exponential backoff, and a Dead Letter Queue (DLQ) for permanently failed jobs.
 
-> **Note**: A working CLI demo video is available. See the link in the repository or contact the author for access.
+> **Note**: A working CLI demo video is available: [Watch Demo Video](https://drive.google.com/file/d/1mLbdPqVSUAUnEs4NnoMtlzIVf2lNwkb3/view?usp=sharing)
 
 ## 🚀 Features
 
